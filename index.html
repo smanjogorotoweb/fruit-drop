@@ -1,0 +1,552 @@
+<!DOCTYPE html>  
+<html lang="id">  
+<head>  
+  <meta charset="utf-8" />  
+  <title>Fruit Drop — Skins & Bintang ✨</title>  
+  <meta name="viewport" content="width=device-width,initial-scale=1" />  
+  <script src="https://cdn.tailwindcss.com"></script>  
+  <style>  
+    :root{ --bg1:#fbc2eb; --bg2:#a6c1ee; }  
+    html,body{ height:100%; margin:0; }  
+    body{  
+      display:flex; align-items:center; justify-content:center;  
+      background: linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%);  
+      font-family:"Comic Sans MS","Segoe UI",sans-serif;  
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;  
+    }  
+    #app{ width:100%; max-width:700px; padding:18px; box-sizing:border-box; text-align:center; }  
+    .panel{ display:inline-block; background:rgba(255,255,255,0.92); padding:14px; border-radius:16px; box-shadow:0 8px 30px rgba(0,0,0,0.12); }  
+    canvas{ display:block; margin:12px auto; border-radius:14px; background:rgba(255,255,255,0.96); }  
+    #controls{ display:flex; gap:10px; justify-content:center; margin-top:8px; flex-wrap:wrap; }  
+    #controls button, .menu-btn{  
+      height:54px; min-width:54px; border-radius:12px; border:none; cursor:pointer;  
+      background: #fff; box-shadow:0 6px 14px rgba(0,0,0,0.08); font-size:18px;  
+    }  
+    .small{ font-size:14px; padding:8px 10px; }  
+    #skinSelect{ padding:8px 12px; border-radius:10px; border:1px solid #eee; }  
+    .hud{ font-weight:700; color:#333; margin-top:6px; }  
+    #clearBtn{ display:none; margin-top:8px; }  
+    @media (max-width:480px){  
+      .panel{ padding:10px; border-radius:12px; }  
+      #controls button{ height:48px; min-width:48px; font-size:16px; }  
+    }  
+  </style>  
+</head>  
+<body>  
+  <div id="app">  
+    <div class="panel" id="menuPanel">  
+      <h1 style="margin:0 0 8px 0; font-size:22px;">🍉 Fruit Drop — Pilih Skin</h1>  
+  
+      <div style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:8px;">  
+        <label for="skinSelect" style="font-weight:700;color:#333;">Skin Keranjang:</label>  
+        <select id="skinSelect" aria-label="Pilih skin">  
+          <option value="rotan">Rotan (Klasik)</option>  
+          <option value="pastel">Pastel (Manis)</option>  
+          <option value="gold">Emas (Ber kilau)</option>  
+          <option value="neon">Neon (Bercahaya)</option>  
+        </select>  
+        <button class="menu-btn small" id="applySkinBtn">Terapkan</button>  
+      </div>  
+  
+      <div style="display:flex;gap:8px;justify-content:center;">  
+        <input id="playerNameInput" placeholder="username" style="padding:8px;border-radius:8px;border:1px solid #eee;" />  
+        <button id="startBtn" class="menu-btn small" style="background:#34D399;color:white;">START ▶</button>  
+      </div>  
+  
+      <p class="hud" style="margin-top:10px;">Skor: <span id="score">0</span> &nbsp; | &nbsp; ❤️ <span id="lives">5</span> &nbsp; | &nbsp; Skin: <span id="skinLabel">Rotan</span></p>  
+    </div>  
+  
+    <div class="panel" id="gamePanel" style="display:none; margin-top:12px; width:100%;">  
+      <canvas id="gameCanvas" width="420" height="520"></canvas>  
+  
+      <div id="controls">  
+        <button id="leftBtn">⬅️</button>  
+        <button id="pauseBtn">⏸️</button>  
+        <button id="resumeBtn">▶️</button>  
+        <button id="rightBtn">➡️</button>  
+        <button id="changeSkinBtn" class="small">Ganti Skin</button>  
+        <button id="clearBtn" class="small" style="background:#EF4444;color:white;">Menu</button>  
+      </div>  
+  
+      <p class="hud" style="margin-top:8px;"Have fun yupp🤩</p>  
+    </div>  
+  </div>  
+</div>  
+  
+  <!-- Audio: cheerful/backing + effects -->  
+  <audio id="bgMusic" loop src="https://cdn.pixabay.com/download/audio/2021/08/04/audio_5f2ee3f0b2.mp3"></audio>  
+  <audio id="catchSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_598ce79967.mp3"></audio>  
+  <audio id="missSound" src="https://cdn.pixabay.com/download/audio/2021/08/04/audio_f192f8b79a.mp3"></audio>  
+  <audio id="blingSound" src="https://cdn.pixabay.com/download/audio/2022/08/16/audio_a710c1ccda.mp3"></audio>  
+  
+<script>  
+/* Fruit Drop — Final Deluxe  
+   - Responsive canvas  
+   - Skins selectable (rotan/pastel/gold/neon)  
+   - Backsound ceria + catch/miss/bling  
+   - Particle star effect saat fruit caught  
+   - Lives = 5  
+   - Keranjang digambar programmatically dengan shading (3D feel)  
+*/  
+  
+// DOM  
+const startBtn = document.getElementById('startBtn');  
+const applySkinBtn = document.getElementById('applySkinBtn');  
+const skinSelect = document.getElementById('skinSelect');  
+const skinLabel = document.getElementById('skinLabel');  
+const playerNameInput = document.getElementById('playerNameInput');  
+const menuPanel = document.getElementById('menuPanel');  
+const gamePanel = document.getElementById('gamePanel');  
+const clearBtn = document.getElementById('clearBtn');  
+  
+const scoreSpan = document.getElementById('score');  
+const livesSpan = document.getElementById('lives');  
+  
+const canvas = document.getElementById('gameCanvas');  
+const ctx = canvas.getContext('2d');  
+  
+const leftBtn = document.getElementById('leftBtn');  
+const rightBtn = document.getElementById('rightBtn');  
+const pauseBtn = document.getElementById('pauseBtn');  
+const resumeBtn = document.getElementById('resumeBtn');  
+const changeSkinBtn = document.getElementById('changeSkinBtn');  
+  
+const bgMusic = document.getElementById('bgMusic');  
+const catchSound = document.getElementById('catchSound');  
+const missSound = document.getElementById('missSound');  
+const blingSound = document.getElementById('blingSound');  
+  
+// game vars  
+let score = 0, lives = 5;  
+let fruits = [], particles = [];  
+let leftPressed=false, rightPressed=false;  
+let paused=false, running=false;  
+let spawnDelay=1300, lastSpawn=0;  
+let lastTime=0;  
+  
+// basket  
+const basket = { x: 140, y: 420, width: 140, height: 86, speed: 12, skin: 'rotan' };  
+  
+// audio volumes  
+bgMusic.volume = 0.28;  
+catchSound.volume = 0.9;  
+missSound.volume = 0.9;  
+blingSound.volume = 0.8;  
+  
+// fruit tiers for progression  
+const tiers = [  
+  { minScore:0, types:["🍎","🍌","🍊"], multi:1 },  
+  { minScore:6, types:["🍉","🍇","🍓"], multi:1.12 },  
+  { minScore:14, types:["🥭","🍍","🍒"], multi:1.3 },  
+  { minScore:24, types:["🥝","🍋","🍑"], multi:1.6 }  
+];  
+function currentTier(){ return [...tiers].reverse().find(t=> score>=t.minScore) || tiers[0]; }  
+  
+// utilities  
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }  
+function rand(min,max){ return Math.random()*(max-min)+min; }  
+  
+// responsive canvas  
+function fitCanvas(){  
+  const maxW = Math.min(window.innerWidth - 36, 680);  
+  const w = Math.max(320, Math.round(maxW));  
+  const ratio = 420/520; // original w/h  
+  const h = Math.round(w / ratio);  
+  canvas.width = w;  
+  canvas.height = h;  
+  // adjust basket relative sizes  
+  basket.width = Math.round(w * 0.34);  
+  basket.height = Math.round(h * 0.16);  
+  basket.y = Math.round(h - basket.height - (h*0.03));  
+  basket.x = clamp(basket.x, 6, canvas.width - basket.width - 6);  
+}  
+window.addEventListener('resize', fitCanvas);  
+fitCanvas();  
+  
+// draw basket programmatically with 3D feel based on skin  
+function drawBasket(x,y,w,h,skin){  
+  ctx.save();  
+  // shadow under  
+  ctx.beginPath();  
+  ctx.fillStyle = "rgba(0,0,0,0.08)";  
+  ctx.ellipse(x + w/2, y + h + (h*0.06), w/2.5, h*0.12, 0, 0, Math.PI*2);  
+  ctx.fill();  
+  
+  // skin color set  
+  let base, rim, weave, handle;  
+  if(skin==='rotan'){ base="#d8a566"; rim="#b57d3a"; weave="#b97836"; handle="#9a6b2f"; }  
+  else if(skin==='pastel'){ base="#ffe6f0"; rim="#ffbcd7"; weave="#ffc6e0"; handle="#f59bb1"; }  
+  else if(skin==='gold'){ base="#f6d77a"; rim="#e0b33a"; weave="#d2a02a"; handle="#b88616"; }  
+  else { /* neon */ base="#e0fff8"; rim="#8ef0ff"; weave="#5de2ff"; handle="#23c9ff"; }  
+  
+  // main body (slightly curved)  
+  // create path: ellipse-like basket  
+  ctx.beginPath();  
+  const rx = w/2;  
+  ctx.ellipse(x + w/2, y + h*0.5 + 6, rx, h*0.55, 0, Math.PI*0.08, Math.PI*0.92, false);  
+  ctx.lineTo(x + w - 10, y + h - 6);  
+  ctx.quadraticCurveTo(x + w/2, y + h + 12, x + 10, y + h - 6);  
+  ctx.closePath();  
+  // main fill with radial gradient for 3D  
+  const g = ctx.createRadialGradient(x + w/2, y + h*0.45, 10, x + w/2, y + h*0.45, rx*1.3);  
+  g.addColorStop(0, lighten(base,12));  
+  g.addColorStop(0.6, base);  
+  g.addColorStop(1, darken(base,8));  
+  ctx.fillStyle = g;  
+  ctx.fill();  
+  
+  // rim  
+  ctx.beginPath();  
+  roundRect(ctx, x - 8, y - (h*0.12), w + 16, Math.round(h*0.18), 14);  
+  const rg = ctx.createLinearGradient(x, y - (h*0.12), x, y + 10);  
+  rg.addColorStop(0, lighten(rim,8));  
+  rg.addColorStop(1, rim);  
+  ctx.fillStyle = rg;  
+  ctx.fill();  
+  
+  // weave pattern (crossing arcs) - less dense on small screens  
+  ctx.strokeStyle = weave;  
+  ctx.lineWidth = Math.max(1, Math.round(w*0.01));  
+  const spacing = Math.max(10, Math.round(w*0.06));  
+  for(let i = -3; i < w/spacing + 8; i++){  
+    const off = (i*spacing) - 12;  
+    ctx.beginPath();  
+    const sx = x + off;  
+    const sy = y + 12;  
+    const ex = sx + w*0.6;  
+    const ey = y + h - 12;  
+    ctx.moveTo(sx, sy);  
+    ctx.quadraticCurveTo((sx+ex)/2, sy + (h/2)*0.36, ex, ey);  
+    ctx.stroke();  
+  
+    ctx.beginPath();  
+    ctx.moveTo(ex, sy);  
+    ctx.quadraticCurveTo((sx+ex)/2, sy + (h/2)*0.36, sx, ey);  
+    ctx.stroke();  
+  }  
+  
+  // handle (arc)  
+  ctx.beginPath();  
+  ctx.lineWidth = Math.max(4, Math.round(w*0.02));  
+  ctx.strokeStyle = handle;  
+  ctx.lineCap = 'round';  
+  ctx.arc(x + w/2, y - h*0.12, w*0.6, Math.PI*0.6, Math.PI*0.4, true);  
+  ctx.stroke();  
+  
+  // highlight rim inner  
+  ctx.fillStyle = "rgba(255,255,255,0.08)";  
+  roundRect(ctx, x - 6, y - (h*0.08), w + 12, Math.round(h*0.08), 10);  
+  ctx.fill();  
+  
+  // small glow for neon or gold  
+  if(skin==='gold' || skin==='neon'){  
+    ctx.beginPath();  
+    ctx.fillStyle = skin === 'gold' ? "rgba(255,235,150,0.12)" : "rgba(50,220,255,0.08)";  
+    ctx.ellipse(x + w/2, y + h*0.15, w*0.66, h*0.25, 0, 0, Math.PI*2);  
+    ctx.fill();  
+  }  
+  
+  ctx.restore();  
+}  
+  
+function roundRect(ctx, x, y, w, h, r){  
+  ctx.beginPath();  
+  ctx.moveTo(x + r, y);  
+  ctx.arcTo(x + w, y, x + w, y + h, r);  
+  ctx.arcTo(x + w, y + h, x, y + h, r);  
+  ctx.arcTo(x, y + h, x, y, r);  
+  ctx.arcTo(x, y, x + w, y, r);  
+  ctx.closePath();  
+}  
+  
+// color helpers (HEX)  
+function lighten(hex, pct){ return shade(hex, Math.abs(pct)); }  
+function darken(hex, pct){ return shade(hex, -Math.abs(pct)); }  
+function shade(hex, percent){  
+  const num = parseInt(hex.slice(1),16), amt = Math.round(2.55 * percent);  
+  let R = (num >> 16) + amt, G = (num >> 8 & 0x00FF) + amt, B = (num & 0x0000FF) + amt;  
+  R = clamp(R,0,255); G = clamp(G,0,255); B = clamp(B,0,255);  
+  return "#" + ( (1<<24) + (R<<16) + (G<<8) + B ).toString(16).slice(1);  
+}  
+  
+// Fruit class  
+class Fruit {  
+  constructor(type,x,y,speed){  
+    this.type=type; this.x=x; this.y=y; this.speed=speed; this.size=Math.round(canvas.width*0.06);  
+    this.caught=false; this.alpha=1; this.vx=0; this.vy=0;  
+  }  
+  update(dt){  
+    if(this.caught){  
+      const tx = basket.x + basket.width/2 - 6;  
+      const ty = basket.y + Math.round(basket.height*0.18);  
+      const dx = tx - this.x, dy = ty - this.y;  
+      this.vx += dx * 0.02;  
+      this.vy += dy * 0.03;  
+      this.x += this.vx;  
+      this.y += this.vy;  
+      this.alpha -= 0.05;  
+      return this.alpha > 0.03;  
+    } else {  
+      this.y += this.speed * dt * 0.06;  
+      return this.y < canvas.height + 40;  
+    }  
+  }  
+  draw(ctx){  
+    ctx.save();  
+    ctx.globalAlpha = this.alpha;  
+    ctx.font = `${this.size}px Arial`;  
+    ctx.fillText(this.type, Math.round(this.x), Math.round(this.y));  
+    ctx.restore();  
+  }  
+}  
+  
+// Particle (star) for sparkle effect  
+class Particle {  
+  constructor(x,y,color){  
+    this.x = x; this.y = y; this.vx = rand(-2,2); this.vy = rand(-4,-1);  
+    this.life = rand(20,40); this.size = rand(4,10); this.color = color; this.alpha = 1;  
+  }  
+  update(){  
+    this.vy += 0.12; this.x += this.vx; this.y += this.vy;  
+    this.life--; this.alpha = clamp(this.life/40,0,1);  
+    return this.life > 0 && this.alpha > 0.02;  
+  }  
+  draw(ctx){  
+    ctx.save();  
+    ctx.globalAlpha = this.alpha;  
+    ctx.fillStyle = this.color;  
+    // draw star-like (simple cross)  
+    ctx.beginPath();  
+    ctx.moveTo(this.x, this.y - this.size);  
+    ctx.lineTo(this.x, this.y + this.size);  
+    ctx.moveTo(this.x - this.size, this.y);  
+    ctx.lineTo(this.x + this.size, this.y);  
+    ctx.strokeStyle = this.color;  
+    ctx.lineWidth = Math.max(1, Math.round(this.size*0.18));  
+    ctx.stroke();  
+    ctx.restore();  
+  }  
+}  
+  
+// spawn logic  
+function spawnFruit(){  
+  const tier = currentTier();  
+  const types = tier.types;  
+  const type = types[Math.floor(Math.random()*types.length)];  
+  const base = 2.2;  
+  const speed = base * tier.multi * (1 + Math.random()*0.6) + (score*0.02);  
+  const x = rand(20, canvas.width - 20);  
+  fruits.push(new Fruit(type, x, -10, speed));  
+}  
+  
+// collision approx  
+function checkCatch(f){  
+  const fx = f.x, fy = f.y;  
+  const withinX = fx >= basket.x - 6 && fx <= basket.x + basket.width + 6;  
+  const withinY = fy + 6 >= basket.y && fy <= basket.y + basket.height;  
+  return withinX && withinY;  
+}  
+  
+// input handlers  
+document.addEventListener('keydown', e=>{  
+  if(e.key === "ArrowLeft") leftPressed = true;  
+  if(e.key === "ArrowRight") rightPressed = true;  
+});  
+document.addEventListener('keyup', e=>{  
+  if(e.key === "ArrowLeft") leftPressed = false;  
+  if(e.key === "ArrowRight") rightPressed = false;  
+});  
+leftBtn.addEventListener('touchstart', ()=> leftPressed=true);  
+leftBtn.addEventListener('touchend', ()=> leftPressed=false);  
+rightBtn.addEventListener('touchstart', ()=> rightPressed=true);  
+rightBtn.addEventListener('touchend', ()=> rightPressed=false);  
+  
+// pause/resume  
+pauseBtn.addEventListener('click', ()=>{ paused = true; bgMusic.pause(); });  
+resumeBtn.addEventListener('click', ()=>{ paused = false; bgMusic.play(); lastSpawn = performance.now(); requestAnimationFrame(loop); });  
+  
+// menu actions  
+applySkinBtn.addEventListener('click', ()=> {  
+  basket.skin = skinSelect.value;  
+  skinLabel.textContent = skinName(basket.skin);  
+});  
+changeSkinBtn.addEventListener('click', ()=> {  
+  // next skin cycle  
+  const order = ['rotan','pastel','gold','neon'];  
+  const idx = order.indexOf(basket.skin);  
+  basket.skin = order[(idx+1)%order.length];  
+  skinSelect.value = basket.skin;  
+  skinLabel.textContent = skinName(basket.skin);  
+});  
+  
+// start/reset  
+startBtn.addEventListener('click', ()=> {  
+  basket.skin = skinSelect.value;  
+  skinLabel.textContent = skinName(basket.skin);  
+  menuPanel.style.display = 'none';  
+  gamePanel.style.display = 'block';  
+  clearBtn.style.display = 'inline-block';  
+  startGame();  
+});  
+clearBtn.addEventListener('click', ()=> {  
+  // back to menu  
+  running=false; paused=true; bgMusic.pause(); bgMusic.currentTime=0;  
+  menuPanel.style.display='inline-block'; gamePanel.style.display='none'; clearBtn.style.display='none';  
+  score = 0; lives = 5; fruits=[]; particles=[];  
+  scoreSpan.textContent = score; livesSpan.textContent = lives;  
+});  
+  
+// touch canvas behaviors (left/right by touching side)  
+canvas.addEventListener('touchstart', (ev)=>{  
+  const t = ev.changedTouches[0]; const rect = canvas.getBoundingClientRect();  
+  if(t.clientX - rect.left < rect.width/2) leftPressed = true; else rightPressed = true;  
+});  
+canvas.addEventListener('touchend', ()=> { leftPressed = rightPressed = false; });  
+  
+// click canvas toggles pause/play  
+canvas.addEventListener('click', ()=>{  
+  if(!running) return;  
+  paused = !paused;  
+  if(paused) bgMusic.pause(); else { bgMusic.play(); lastSpawn = performance.now(); requestAnimationFrame(loop); }  
+});  
+  
+// main loop  
+function loop(ts){  
+  if(paused || !running) return;  
+  const dt = Math.min(40, ts - lastTime || 16);  
+  lastTime = ts;  
+  
+  if(!lastSpawn) lastSpawn = ts;  
+  if(ts - lastSpawn > spawnDelay){  
+    spawnFruit(); lastSpawn = ts;  
+    if(spawnDelay > 520) spawnDelay -= 16;  
+  }  
+  
+  // update  
+  ctx.clearRect(0,0,canvas.width,canvas.height);  
+  
+  // move basket  
+  if(leftPressed) basket.x = Math.max(6, basket.x - basket.speed);  
+  if(rightPressed) basket.x = Math.min(canvas.width - basket.width - 6, basket.x + basket.speed);  
+  
+  // decide current auto skin by score as well (auto + selectable: selection acts as base)  
+  const autoSkin = (score > 20) ? 'gold' : (score >= 10 ? 'pastel' : basket.skin || 'rotan');  
+  // label update  
+  skinLabel.textContent = skinName(autoSkin);  
+  
+  // draw basket with selected auto skin (so skin is influenced by score)  
+  drawBasket(basket.x, basket.y, basket.width, basket.height, autoSkin);  
+  
+  // small shadow under basket (already included in drawBasket)  
+  
+  // update fruits  
+  for(let i = fruits.length -1; i >=0; i--){  
+    const f = fruits[i];  
+    const alive = f.update(dt);  
+    f.draw(ctx);  
+  
+    if(!f.caught && checkCatch(f)){  
+      f.caught = true;  
+      f.vx = (basket.x + basket.width/2 - f.x) * 0.06;  
+      f.vy = -6 + rand(0,2);  
+      catchSound.currentTime = 0; catchSound.play();  
+      blingSound.currentTime = 0; blingSound.play();  
+      // create particles at f position  
+      createParticles(f.x, f.y, autoSkin);  
+      score += 1; scoreSpan.textContent = score;  
+      if(score % 5 === 0 && spawnDelay > 420) spawnDelay = Math.max(420, spawnDelay - 30);  
+    } else if(!f.caught && f.y > canvas.height + 10){  
+      missSound.currentTime = 0; missSound.play();  
+      fruits.splice(i,1);  
+      lives -= 1; livesSpan.textContent = lives;  
+      // miss pop particles (small red)  
+      createMissParticles(basket.x + basket.width/2, basket.y + 10);  
+      if(lives <= 0){ endGame(); return; }  
+    }  
+    if(!alive) fruits.splice(i,1);  
+  }  
+  
+  // update particles  
+  for(let i = particles.length -1; i >=0; i--){  
+    const p = particles[i];  
+    const ok = p.update();  
+    p.draw(ctx);  
+    if(!ok) particles.splice(i,1);  
+  }  
+  
+  // HUD  
+  ctx.fillStyle = "rgba(0,0,0,0.06)";  
+  ctx.fillRect(10,10,160,36);  
+  ctx.fillStyle = "#333";  
+  ctx.font = `${Math.round(canvas.width*0.035)}px Arial`;  
+  ctx.fillText("Score: " + score, 18, 34);  
+  
+  requestAnimationFrame(loop);  
+}  
+  
+// create particles star  
+function createParticles(x,y, skin){  
+  const colors = skin === 'gold' ? ['#fff5c2','#ffd36b','#ffeaa7'] : skin==='pastel' ? ['#ffd6ea','#ffd7f0','#ffeef7'] : skin==='neon' ? ['#b8ffff','#8ef0ff','#5de2ff'] : ['#fff7c9','#ffd76b','#fff2b2'];  
+  for(let i=0;i<12;i++){  
+    particles.push(new Particle(x + rand(-6,6), y + rand(-6,6), colors[Math.floor(rand(0,colors.length))]));  
+  }  
+}  
+function createMissParticles(x,y){  
+  for(let i=0;i<8;i++){  
+    particles.push(new Particle(x + rand(-8,8), y + rand(-6,6), '#ff5c5c'));  
+  }  
+}  
+  
+// start & end  
+function startGame(){  
+  score = 0; lives = 5; fruits = []; particles = [];  
+  scoreSpan.textContent = score; livesSpan.textContent = lives;  
+  spawnDelay = 1300; lastSpawn = 0; lastTime = performance.now();  
+  running = true; paused = false;  
+  // try to play music (user must interact first)  
+  bgMusic.currentTime = 0;  
+  bgMusic.play().catch(()=>{/* autoplay may be blocked until gesture */});  
+  requestAnimationFrame(loop);  
+}  
+  
+function endGame(){  
+  // show overlay message
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#fff';
+  ctx.font = `28px "Comic Sans MS", Arial`;
+  ctx.textAlign = 'center';
+  ctx.fillText('Game Over!', canvas.width/2, canvas.height/2 - 10);
+  ctx.font = `18px "Comic Sans MS", Arial`;
+  ctx.fillText('Skor akhir: ' + score, canvas.width/2, canvas.height/2 + 22);
+} 
+
+// helper skin name
+function skinName(s){
+if(s==='rotan') return 'Rotan';
+if(s==='pastel') return 'Pastel';
+if(s==='gold') return 'Emas';
+if(s==='neon') return 'Neon';
+return 'Rotan';
+}
+
+// init: set selected skin label, responsive fit
+skinSelect.value = 'rotan';
+skinLabel.textContent =
+skinName(skinSelect.value);
+fitCanvas();
+// initial sizing
+// ensure canvas font scale
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+// Accessibility: resume audio after any user interaction (some browsers block autoplay)
+['click','touchstart','keydown'].forEach(ev=>{
+ window.addEventListener(ev, () => {
+  if(bgMusic && bgMusic.paused && running && !paused) {
+      bgMusic.play().catch(()=>{});
+    }
+  }, { once:true });
+});
+</script>
+</body>
+</html>
